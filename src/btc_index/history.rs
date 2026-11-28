@@ -1,7 +1,7 @@
 
 use anyhow::{Context, Result, bail};
 use futures_util::{StreamExt, TryStreamExt};
-use redb::{Database, MultimapTableDefinition, MultimapTableHandle, ReadableDatabase, ReadableTable, TableDefinition};
+use redb::{Database, MultimapTableDefinition, MultimapTableHandle, ReadableDatabase, ReadableMultimapTable, ReadableTable, TableDefinition};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};

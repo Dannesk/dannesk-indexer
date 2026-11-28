@@ -8,7 +8,7 @@ pub mod sync;
 
 use anyhow::{Context, Result};
 use dannesk_btc_codec::address::Address;
-use redb::{Database, ReadableDatabase};
+use redb::{Database, ReadableDatabase, ReadableMultimapTable, ReadableTable};
 use std::sync::Arc;
 use tracing::info;
 
@@ -112,7 +112,7 @@ impl BtcIndex {
                 return Ok(Some(key));
             }
         }
-        let mut iter = table.range::<&[u8]>(..)?;
+        let mut iter = table.range(..)?;
         match iter.next() {
             Some(entry) => {
                 let (key, _) = entry?;
