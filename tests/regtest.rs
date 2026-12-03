@@ -807,3 +807,36 @@ async fn a_pending_payment_found_at_watch_time_is_reported_when_it_drops() {
     assert!(coin_of(&coins, &paid).is_none(), "no phantom leftover: {:?}", coins);
     assert_eq!(coin_of(&coins, &funding).unwrap()["spent_by"], bumped.as_str(), "{:?}", coins);
 }
+
+#[tokio::test]
+#[ignore]
+async fn the_original_confirming_instead_of_its_bump_settles_the_view() {
+    let env = env("origwins").await;
+    let w = env.watched().await;
+    let funding = env.pay(&w, 1.0).await;
+    env.mine().await;
+    let vout = env.vout_paying(&funding, &w).await;
+    let mut events = Events::subscribe(env.bind(), &[&w.main]).await;
+
+    let original = pay_out(&env, (&funding, vout), &w, 0.1, 0.8999).await;
+    events.expect("the original", mempool_tx(&original)).await;
+    let original_hex = env.node.call("getrawtransaction", json!([original])).await;
+    let bumped = pay_out(&env, (&funding, vout), &w, 0.1, 0.8990).await;
+    events.expect("the original's drop", dropped_tx(&original)).await;
+    events.expect("the bump", mempool_tx(&bumped)).await;
+    let coins = utxos(env.bind(), &w.main).await;
+    assert_eq!(coins.len(), 2, "{:?}", coins);
+    assert_eq!(coin_of(&coins, &funding).unwrap()["spent_by"], bumped.as_str(), "{:?}", coins);
+    assert!(coin_of(&coins, &original).is_none(), "{:?}", coins);
+
+    // A miner that still held the original mines it, and the bump is evicted.
+    env.node.call("generateblock", json!([env.miner, [original_hex]])).await;
+    events.expect("the original's confirmation", confirmed_tx(&original)).await;
+    events.expect("the bump's drop", dropped_tx(&bumped)).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let coins = utxos(env.bind(), &w.main).await;
+    assert_eq!(coins.len(), 1, "{:?}", coins);
+    assert_eq!((coins[0]["txid"].as_str(), coins[0]["vout"].as_u64()), (Some(original.as_str()), Some(1)), "{:?}", coins);
+    assert!(coins[0].get("spent_by").is_none(), "{:?}", coins);
+    assert!(coins[0]["height"].as_u64().unwrap() > 0, "{:?}", coins);
+}
